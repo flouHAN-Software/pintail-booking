@@ -1,0 +1,48 @@
+name: Checks
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Install
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+
+      - name: Types
+        run: npm run typecheck
+
+      - name: Seed data
+        run: npm run data-check
+
+      - name: Web build
+        run: npm run build
+        env:
+          CI: "1"
+
+      - name: Screens, accessibility and flows
+        run: npm run check
+
+      - name: Keep the report
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: check-report
+          path: output/checks/
+          if-no-files-found: ignore
