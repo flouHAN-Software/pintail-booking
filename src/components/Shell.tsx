@@ -52,7 +52,8 @@ export function Shell() {
       <View style={{ flex: 1 }}>
         <Slot />
       </View>
-      {layout === 'phone' && demo.welcome ? <Welcome variant="dock" /> : showPocket ? <MiniTicket /> : null}
+      {/* not during booking: the card would sit over the flow's own buttons */}
+      {layout === 'phone' && demo.welcome && !inFlow ? <Welcome variant="dock" /> : showPocket ? <MiniTicket /> : null}
       {inFlow ? null : <CombBar inPane={layout !== 'phone'} />}
     </View>
   );

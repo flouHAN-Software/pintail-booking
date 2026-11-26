@@ -667,6 +667,16 @@ if (run('intro')) {
   await page.context().close();
 }
 if (run('intro')) {
+  // Phone, first visit, straight into booking: the card stays out of the flow's way.
+  const page = await newPage(375, 812, true);
+  await open(page, '/', 'tr', 'light');
+  await page.getByRole('link', { name: /^(Bugün|Yarın|Pzt|Sal|Çar|Per|Cum|Cmt|Paz) \d{2}\.\d{2}$/ }).first().click();
+  await page.getByRole('button', { name: 'Devam' }).click();
+  await page.getByRole('button', { name: 'Randevuyu onayla' }).waitFor();
+  expect((await page.getByRole('region', { name: 'Tanıtım kartı' }).count()) === 0, 'ilk ziyaret: randevu akışında tanıtım kartı yok, onay düğmesi açık');
+  await page.context().close();
+}
+if (run('intro')) {
   // Reset: a cancelled appointment comes back.
   const page = await newPage(375, 812);
   await open(page, '/appointments', 'tr', 'light');
