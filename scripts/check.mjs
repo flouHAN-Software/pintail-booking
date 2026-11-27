@@ -594,6 +594,35 @@ if (run('salon')) {
   const e = await book.evaluate((r) => ({ at: r.scrollLeft, max: r.scrollWidth - r.clientWidth }));
   expect(e.max > 0 && e.at >= e.max - 1, `1280 yan yana: düğmeyle defterin son uzmanına gelindi (${Math.round(e.at)}/${e.max})`);
   expect((await left.getAttribute('aria-disabled')) !== 'true', '1280 yan yana: sonda sol düğme açık');
+  // Scrolled down the day, the names and the arrows stay at the top of the pane, and the names strip
+  // moves with the columns under it.
+  const strip = await page.evaluate(() => {
+    const body = document.querySelector('[aria-label="Randevu defteri, yana kaydırılabilir"]');
+    let pane = body.parentElement;
+    while (pane && !['auto', 'scroll'].includes(getComputedStyle(pane).overflowY)) pane = pane.parentElement;
+    pane.scrollTop = 700;
+    return new Promise((done) =>
+      setTimeout(() => {
+        const name = [...document.querySelectorAll('div')].find((d) => d.textContent === 'Bea' && !d.children.length);
+        let head = name.parentElement;
+        while (head && getComputedStyle(head).overflowX !== 'auto') head = head.parentElement;
+        const arrow = document.querySelector('[aria-label="Sağdaki uzmanları göster"]').getBoundingClientRect();
+        const top = pane.getBoundingClientRect().top;
+        done({ name: name.getBoundingClientRect().top - top, arrow: arrow.top - top, head: head.scrollLeft, body: body.scrollLeft });
+      }, 500),
+    );
+  });
+  expect(strip.name >= 0 && strip.name < 200 && strip.arrow >= 0 && strip.arrow < 120, `1280 yan yana: aşağı kaydırınca uzman adları ve oklar üstte kalıyor (ad ${Math.round(strip.name)}, ok ${Math.round(strip.arrow)} px)`);
+  expect(Math.abs(strip.head - strip.body) <= 1, `1280 yan yana: ad şeridi sütunlarla birlikte kayıyor (${strip.head}/${strip.body})`);
+  await book.evaluate((r) => (r.scrollLeft = 20));
+  await page.waitForTimeout(500);
+  const back = await page.evaluate(() => {
+    const name = [...document.querySelectorAll('div')].find((d) => d.textContent === 'Bea' && !d.children.length);
+    let head = name.parentElement;
+    while (head && getComputedStyle(head).overflowX !== 'auto') head = head.parentElement;
+    return head.scrollLeft;
+  });
+  expect(Math.abs(back - 20) <= 1, `1280 yan yana: sütunlar kayınca ad şeridi de kayıyor (${back})`);
   const hour = await page.getByText('10.00', { exact: true }).first().boundingBox();
   const area = await book.boundingBox();
   expect(hour && area && hour.x + hour.width <= area.x + 1, '1280 yan yana: saatler kaydırırken solda sabit kalıyor');

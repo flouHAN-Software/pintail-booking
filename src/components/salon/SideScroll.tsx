@@ -6,7 +6,7 @@ import { usePrefs } from '@/lib/prefs';
 
 // A book wider than its pane scrolls sideways, but a mouse wheel only goes up and down. These two
 // buttons move the book one screenful of columns at a time and only show when something is hidden.
-export function useSideScroll() {
+export function useSideScroll(onX?: (x: number) => void) {
   const ref = useRef<ScrollViewInstance>(null);
   const x = useRef(0);
   const [view, setView] = useState(0);
@@ -22,6 +22,7 @@ export function useSideScroll() {
     scrollEventThrottle: 32,
     onScroll: (e: NativeSyntheticEvent<NativeScrollEvent>) => {
       x.current = e.nativeEvent.contentOffset.x;
+      onX?.(x.current);
       if ((x.current <= 1) !== atStart || (x.current >= max - 1) !== atEnd) redraw((n) => n + 1);
     },
     onLayout: (e: LayoutChangeEvent) => setView(e.nativeEvent.layout.width),

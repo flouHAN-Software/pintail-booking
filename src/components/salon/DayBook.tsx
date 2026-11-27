@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react';
-import { Platform, Pressable, ScrollView, View, useWindowDimensions } from 'react-native';
+import { useEffect, useRef, useState } from 'react';
+import { Platform, Pressable, ScrollView, View, useWindowDimensions, type ScrollViewInstance } from 'react-native';
 
 import { Arch } from '@/components/Arch';
 import { Icon } from '@/components/Icon';
@@ -41,7 +41,20 @@ export function DayBook({ salonId, day, ctx, onDay }: { salonId: string; day: Da
   const { bookings: app, lastId, changes, noShow, leaves } = useBookings();
   const [sel, setSel] = useState<Booking | null>(null);
   const [freedSel, setFreedSel] = useState<Booking | null>(null);
-  const side = useSideScroll();
+  // The names strip and the day under it scroll sideways together: whichever one the visitor moves
+  // leads for a moment, so the other only follows and never pulls back.
+  const bodyRef = useRef<ScrollViewInstance>(null);
+  const lead = useRef({ who: '', t: 0 });
+  const follow = (who: 'head' | 'body', x: number) => {
+    const l = lead.current;
+    const now = Date.now();
+    if (l.who && l.who !== who && now - l.t < 200) return;
+    l.who = who;
+    l.t = now;
+    (who === 'head' ? bodyRef.current : side.props.ref.current)?.scrollTo({ x, animated: false });
+  };
+  const side = useSideScroll((x) => follow('head', x));
+  const phone = width < bp.rail;
   const salon = salonById[salonId];
   const d = salonDay(salon, day);
 
@@ -105,7 +118,6 @@ export function DayBook({ salonId, day, ctx, onDay }: { salonId: string; day: Da
   // The hours stay put; only the stylists scroll sideways.
   const gutter = (
     <View style={{ width: GUTTER }}>
-      <View style={{ height: HEAD }} />
       <View style={{ height: H, position: 'relative' }}>
         {hours.map((h) => (
           <T key={h} v="smallStrong" color={c.metin3} style={{ position: 'absolute', top: y(h) - 10, right: 8 }}>
@@ -113,6 +125,34 @@ export function DayBook({ salonId, day, ctx, onDay }: { salonId: string; day: Da
           </T>
         ))}
       </View>
+    </View>
+  );
+  // Who works which column. This strip stays at the top of the pane while the day scrolls under it,
+  // and its scrollbar (with the arrows above) moves the columns below.
+  const heads = (
+    <View style={{ flexDirection: 'row' }}>
+      {working.map((p) => {
+        const onLeave = !!deskLeaveOn(p.id, day, leaves);
+        return (
+          <View key={p.id} style={{ width: COL, height: HEAD, flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 10, borderLeftWidth: 1, borderLeftColor: c.cizgi }}>
+            <Arch w={34} h={42} shade={p.shade} initial={p.name[0]} />
+            <View style={{ flex: 1, gap: 2 }}>
+              <T v="label">{p.name.split(' ')[0]}</T>
+              {onLeave ? (
+                <View style={{ alignSelf: 'flex-start', backgroundColor: c.metin, borderRadius: 6, paddingHorizontal: 7 }}>
+                  <T v="smallStrong" color={c.zemin}>
+                    {bt.leave.on}
+                  </T>
+                </View>
+              ) : (
+                <T v="small" color={c.metin3}>
+                  {roles[p.role][lang]}
+                </T>
+              )}
+            </View>
+          </View>
+        );
+      })}
     </View>
   );
   const grid = (
@@ -125,23 +165,6 @@ export function DayBook({ salonId, day, ctx, onDay }: { salonId: string; day: Da
         const list: Booking[] = [...seedDay(p, day, ctx), ...mineAll.filter((b) => b.staffId === p.id && b.day === day && (b.status !== 'cancelled' || b.cancelledAt))];
         return (
           <View key={p.id} style={{ width: COL, borderLeftWidth: 1, borderLeftColor: c.cizgi }}>
-            <View style={{ height: HEAD, flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 10, borderBottomWidth: 1, borderBottomColor: c.cizgi }}>
-              <Arch w={34} h={42} shade={p.shade} initial={p.name[0]} />
-              <View style={{ flex: 1, gap: 2 }}>
-                <T v="label">{p.name.split(' ')[0]}</T>
-                {onLeave ? (
-                  <View style={{ alignSelf: 'flex-start', backgroundColor: c.metin, borderRadius: 6, paddingHorizontal: 7 }}>
-                    <T v="smallStrong" color={c.zemin}>
-                      {bt.leave.on}
-                    </T>
-                  </View>
-                ) : (
-                  <T v="small" color={c.metin3}>
-                    {roles[p.role][lang]}
-                  </T>
-                )}
-              </View>
-            </View>
             <View style={{ height: H, position: 'relative' }}>
               {hours.map((h) => (
                 <View key={h} style={{ position: 'absolute', left: 0, right: 0, top: y(h), height: 1, backgroundColor: c.cizgi }} />
@@ -252,33 +275,63 @@ export function DayBook({ salonId, day, ctx, onDay }: { salonId: string; day: Da
     </View>
   );
 
-  return (
-    <View style={{ gap: 12 }}>
-      <View style={{ paddingHorizontal: 16, paddingTop: 14, flexDirection: 'row', gap: 12, alignItems: 'center' }}>
-        <View style={{ flex: 1, flexDirection: 'row', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
-          <T v="label">{s.count(total)}</T>
-          {off.length ? (
-            <T v="small" color={c.metin2} style={{ flexShrink: 1 }}>
-              {`· ${s.notIn}: ${off
-                .map((p) => {
-                  const l = leaveOn(p, day, ctx.today);
-                  return l ? `${p.name.split(' ')[0]} (${l.reason[lang].toLocaleLowerCase(lang === 'tr' ? 'tr' : 'en')})` : p.name.split(' ')[0];
-                })
-                .join(', ')}`}
-            </T>
-          ) : null}
-        </View>
-        <SideArrows s={side} step={COL} back={s.left} forward={s.right} />
+  const countRow = (
+    <View style={{ paddingHorizontal: 16, paddingTop: 14, paddingBottom: 10, flexDirection: 'row', gap: 12, alignItems: 'center' }}>
+      <View style={{ flex: 1, flexDirection: 'row', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
+        <T v="label">{s.count(total)}</T>
+        {off.length ? (
+          <T v="small" color={c.metin2} style={{ flexShrink: 1 }}>
+            {`· ${s.notIn}: ${off
+              .map((p) => {
+                const l = leaveOn(p, day, ctx.today);
+                return l ? `${p.name.split(' ')[0]} (${l.reason[lang].toLocaleLowerCase(lang === 'tr' ? 'tr' : 'en')})` : p.name.split(' ')[0];
+              })
+              .join(', ')}`}
+          </T>
+        ) : null}
       </View>
+      <SideArrows s={side} step={COL} back={s.left} forward={s.right} />
+    </View>
+  );
+  // On a phone the count scrolls away and only the names stay on top; wider, the arrows stay too.
+  const sticky = Platform.OS === 'web' ? ({ position: 'sticky', top: 0 } as object) : null;
+
+  return (
+    <View>
       {leaveNow.length ? (
-        <View style={{ marginHorizontal: 16, flexDirection: 'row', gap: 10, padding: 12, borderRadius: radius.control, backgroundColor: c.yuzey2 }}>
+        <View style={{ marginTop: 14, marginHorizontal: 16, flexDirection: 'row', gap: 10, padding: 12, borderRadius: radius.control, backgroundColor: c.yuzey2 }}>
           <Icon name="bilgi" size={20} color={c.metin} />
           <T v="ui" style={{ flex: 1 }}>{`${leaveNow.map((p) => p.name.split(' ')[0]).join(', ')} · ${bt.leave.note}`}</T>
         </View>
       ) : null}
+      {phone ? countRow : null}
+      <View style={[{ zIndex: 5, backgroundColor: c.zemin, borderBottomWidth: 1, borderBottomColor: c.cizgi }, sticky]}>
+        {phone ? null : countRow}
+        <View style={{ flexDirection: 'row' }}>
+          <View style={{ width: GUTTER }} />
+          <ScrollView
+            horizontal
+            {...side.props}
+            style={{ flex: 1 }}
+            {...(Platform.OS === 'web' ? ({ tabIndex: 0, role: 'region', 'aria-label': s.staffColumns } as object) : {})}
+            contentContainerStyle={{ paddingRight: 16 }}
+          >
+            {heads}
+          </ScrollView>
+        </View>
+      </View>
       <View style={{ flexDirection: 'row' }}>
         {gutter}
-        <ScrollView horizontal {...side.props} style={{ flex: 1 }} {...(Platform.OS === 'web' ? ({ tabIndex: 0, role: 'region', 'aria-label': s.scroll } as object) : {})} contentContainerStyle={{ paddingRight: 16 }}>
+        <ScrollView
+          horizontal
+          ref={bodyRef}
+          scrollEventThrottle={16}
+          showsHorizontalScrollIndicator={false}
+          onScroll={(e) => follow('body', e.nativeEvent.contentOffset.x)}
+          style={{ flex: 1 }}
+          {...(Platform.OS === 'web' ? ({ tabIndex: 0, role: 'region', 'aria-label': s.scroll } as object) : {})}
+          contentContainerStyle={{ paddingRight: 16 }}
+        >
           {grid}
         </ScrollView>
       </View>
