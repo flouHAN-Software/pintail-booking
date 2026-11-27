@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
 
+import { atShotTime } from './clock.mjs';
 import { encode, overlay, record, serve } from './rec.mjs';
 
 const LANG = process.argv[2] === 'en' ? 'en' : 'tr';
@@ -78,6 +79,7 @@ const L = {
 const srv = await serve(5195);
 const b = await chromium.launch();
 const ctx = await b.newContext({ viewport: { width: W, height: H }, colorScheme: 'light' });
+await atShotTime(ctx);
 await ctx.addInitScript(overlay, false);
 await ctx.addInitScript(() => localStorage.setItem('pintail:welcome', 'seen'));
 const page = await ctx.newPage();

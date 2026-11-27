@@ -52,7 +52,7 @@ npm run data-check      # checks the seed data
 
 - `npm run check` opens every screen at seven widths from 320 to 1440 px, in Turkish with the light theme and English with the dark, and measures overflow, text under 14 px, cut-off text and small touch targets; axe scans for WCAG 2.1 AA; then it runs the flows: booking, cancelling, moving, the salon's actions, the first visit, the guide and About. `npm run check -- --only=salon` runs one part (`screens`, `flows`, `salon`, `intro`).
 - `npm run data-check` looks for what a real salon would notice: double bookings, appointments in a break or on a closed day, free times that clash, unrealistic occupancy, a working day less than a quarter booked.
-- `npm run shots` and `npm run video -- en|tr`, `npm run video-phone -- en|tr` record the screenshots and walkthroughs from the build (`output/`); the videos need `ffmpeg` on the path, or `FFMPEG` set.
+- `npm run shots` and `npm run video -- en|tr`, `npm run video-phone -- en|tr` record the screenshots and walkthroughs from the build (`output/`); the videos need `ffmpeg` on the path, or `FFMPEG` set. They are all taken at the same moment, Thanksgiving 2026 at 3:15 PM in New York (`scripts/clock.mjs`), so the dates, the holiday and the freed slot always match the captions.
 - `PINTAIL_BASE=/some/path npm run build` builds it to be served under a sub-path, as the live demo is.
 
 Built with TypeScript, React Native 0.88, React 19, Expo SDK 58 and Expo Router, react-native-svg and AsyncStorage; typefaces Gloock and Schibsted Grotesk.
