@@ -6,6 +6,7 @@ import { Icon, type IconName } from '@/components/Icon';
 import { PressableLink } from '@/components/PressableLink';
 import { Screen } from '@/components/Screen';
 import { T } from '@/components/T';
+import { freedSlot } from '@/data/seed';
 import { infoText } from '@/i18n/info-text';
 import { useBookings } from '@/lib/bookings';
 import { useDemo, type SalonTab } from '@/lib/demo';
@@ -23,7 +24,7 @@ export default function Guide() {
   const { c, lang } = usePrefs();
   const g = infoText[lang].guide;
   const { width } = useWindowDimensions();
-  const { view, setView, setSalonTab } = useDemo();
+  const { ctx, view, setView, setSalonTab, setSalon, setBookDay } = useDemo();
   const { reset } = useBookings();
   const [asking, setAsking] = useState(false);
   const [done, setDone] = useState(false);
@@ -35,7 +36,16 @@ export default function Guide() {
     if (desktop) setView('salon');
     router.push(salonHref[tab]);
   };
-  const goes: (() => void)[] = [() => router.push('/'), () => router.push('/appointments'), () => openSalon('book'), () => openSalon('hours')];
+  // The freed slot is in West Village on a coming day, not today: open the book right there.
+  const openFreed = () => {
+    const f = freedSlot(ctx);
+    if (f) {
+      setSalon(f.salonId);
+      setBookDay(f.day);
+    }
+    openSalon('book');
+  };
+  const goes: (() => void)[] = [() => router.push('/'), () => router.push('/appointments'), openFreed, () => openSalon('hours')];
 
   return (
     <Screen title={g.title}>

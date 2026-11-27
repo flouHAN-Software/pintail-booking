@@ -1,7 +1,9 @@
+import { useState } from 'react';
 import { Platform, Pressable, ScrollView, View, useWindowDimensions } from 'react-native';
 
 import { Arch } from '@/components/Arch';
 import { T } from '@/components/T';
+import { SideArrows, useSideScroll } from '@/components/salon/SideScroll';
 import { deskLeaveOn } from '@/data/availability';
 import { closureOn } from '@/data/holidays';
 import { salonById } from '@/data/salons';
@@ -17,7 +19,9 @@ import { usePrefs } from '@/lib/prefs';
 import { bp, radius } from '@/theme/tokens';
 
 const NAME = 148;
-const CELL = 96;
+// Day columns share the width left after the names; below CELL_MIN the week scrolls sideways.
+const CELL_MIN = 84;
+const CELL_MAX = 140;
 const ROW = 68;
 const HEAD = 58;
 
@@ -32,6 +36,9 @@ export function WeekBook({ salonId, day, ctx, onDay }: { salonId: string; day: D
   const { c, lang } = usePrefs();
   const { width } = useWindowDimensions();
   const nameW = width < bp.rail ? 128 : NAME;
+  const [boxW, setBoxW] = useState(0);
+  const side = useSideScroll();
+  const CELL = boxW ? Math.min(CELL_MAX, Math.max(CELL_MIN, Math.floor((boxW - 32 - 2 - nameW) / 7))) : CELL_MIN;
   const t = businessText[lang].week;
   const tl = businessText[lang].leave;
   const { bookings: app, changes, leaves } = useBookings();
@@ -144,11 +151,14 @@ export function WeekBook({ salonId, day, ctx, onDay }: { salonId: string; day: D
 
   return (
     <View style={{ gap: 12 }}>
-      <T v="small" color={c.metin2} style={{ paddingHorizontal: 16, paddingTop: 14 }}>
-        {t.legend}
-      </T>
+      <View style={{ paddingHorizontal: 16, paddingTop: 14, flexDirection: 'row', gap: 12, alignItems: 'center' }}>
+        <T v="small" color={c.metin2} style={{ flex: 1 }}>
+          {t.legend}
+        </T>
+        <SideArrows s={side} step={CELL} back={t.earlier} forward={t.later} />
+      </View>
       {/* The names stay put; on a narrow screen only the days scroll sideways. */}
-      <View style={{ paddingHorizontal: 16 }}>
+      <View style={{ paddingHorizontal: 16 }} onLayout={(e) => setBoxW(e.nativeEvent.layout.width)}>
         <View style={{ alignSelf: 'flex-start', maxWidth: '100%', flexDirection: 'row', borderWidth: 1, borderColor: c.cizgi, borderRadius: radius.control, overflow: 'hidden', backgroundColor: c.yuzey }}>
           <View style={{ width: nameW, borderRightWidth: 1, borderRightColor: c.cizgi }}>
             <View style={{ height: HEAD, justifyContent: 'center', paddingHorizontal: 12, borderBottomWidth: 1, borderBottomColor: c.cizgi }}>
@@ -165,7 +175,7 @@ export function WeekBook({ salonId, day, ctx, onDay }: { salonId: string; day: D
               </View>
             ))}
           </View>
-          <ScrollView horizontal style={{ flexGrow: 0, flexShrink: 1 }} {...(Platform.OS === 'web' ? ({ tabIndex: 0, role: 'region', 'aria-label': businessText[lang].book.scroll } as object) : {})}>
+          <ScrollView horizontal {...side.props} style={{ flexGrow: 0, flexShrink: 1 }} {...(Platform.OS === 'web' ? ({ tabIndex: 0, role: 'region', 'aria-label': businessText[lang].book.scroll } as object) : {})}>
             {days.map(column)}
           </ScrollView>
         </View>

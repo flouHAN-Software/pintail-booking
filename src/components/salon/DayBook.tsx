@@ -4,6 +4,7 @@ import { Platform, Pressable, ScrollView, View, useWindowDimensions } from 'reac
 import { Arch } from '@/components/Arch';
 import { Icon } from '@/components/Icon';
 import { Sheet } from '@/components/Sheet';
+import { SideArrows, useSideScroll } from '@/components/salon/SideScroll';
 import { T } from '@/components/T';
 import { deskLeaveOn } from '@/data/availability';
 import { closureOn } from '@/data/holidays';
@@ -23,7 +24,9 @@ import { bp, radius } from '@/theme/tokens';
 // Pixels per hour. On a phone a 15-minute appointment is still a 44 px target; elsewhere it is at least 24 px.
 const PX_PHONE = 188;
 const PX_WIDE = 112;
-const COL = 176;
+// Columns share the pane: never narrower than COL_MIN (the rest scrolls), never wider than COL_MAX.
+const COL_MIN = 136;
+const COL_MAX = 280;
 const GUTTER = 60;
 const APP_START = Date.now();
 
@@ -38,6 +41,7 @@ export function DayBook({ salonId, day, ctx, onDay }: { salonId: string; day: Da
   const { bookings: app, lastId, changes, noShow, leaves } = useBookings();
   const [sel, setSel] = useState<Booking | null>(null);
   const [freedSel, setFreedSel] = useState<Booking | null>(null);
+  const side = useSideScroll();
   const salon = salonById[salonId];
   const d = salonDay(salon, day);
 
@@ -95,19 +99,24 @@ export function DayBook({ salonId, day, ctx, onDay }: { salonId: string; day: Da
   const hours: number[] = [];
   for (let h = Math.ceil(open / 60) * 60; h < close; h += 60) hours.push(h);
   const leaveNow = working.filter((p) => deskLeaveOn(p.id, day, leaves));
+  const COL = side.view && working.length ? Math.min(COL_MAX, Math.max(COL_MIN, Math.floor((side.view - 16) / working.length))) : COL_MIN;
+  const HEAD = COL < 168 ? 96 : 74; // narrow columns: the role wraps onto more lines
 
-  const grid = (
-    <View style={{ flexDirection: 'row', minWidth: GUTTER + working.length * COL }}>
-      <View style={{ width: GUTTER }}>
-        <View style={{ height: 74 }} />
-        <View style={{ height: H, position: 'relative' }}>
-          {hours.map((h) => (
-            <T key={h} v="smallStrong" color={c.metin3} style={{ position: 'absolute', top: y(h) - 10, right: 8 }}>
-              {fmtHour(h, lang).replace(':00', '')}
-            </T>
-          ))}
-        </View>
+  // The hours stay put; only the stylists scroll sideways.
+  const gutter = (
+    <View style={{ width: GUTTER }}>
+      <View style={{ height: HEAD }} />
+      <View style={{ height: H, position: 'relative' }}>
+        {hours.map((h) => (
+          <T key={h} v="smallStrong" color={c.metin3} style={{ position: 'absolute', top: y(h) - 10, right: 8 }}>
+            {fmtHour(h, lang).replace(':00', '')}
+          </T>
+        ))}
       </View>
+    </View>
+  );
+  const grid = (
+    <View style={{ flexDirection: 'row' }}>
       {working.map((p) => {
         const w = staffWindow(p, day, ctx.today)!;
         const onLeave = !!deskLeaveOn(p.id, day, leaves);
@@ -116,7 +125,7 @@ export function DayBook({ salonId, day, ctx, onDay }: { salonId: string; day: Da
         const list: Booking[] = [...seedDay(p, day, ctx), ...mineAll.filter((b) => b.staffId === p.id && b.day === day && (b.status !== 'cancelled' || b.cancelledAt))];
         return (
           <View key={p.id} style={{ width: COL, borderLeftWidth: 1, borderLeftColor: c.cizgi }}>
-            <View style={{ height: 74, flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 10, borderBottomWidth: 1, borderBottomColor: c.cizgi }}>
+            <View style={{ height: HEAD, flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 10, borderBottomWidth: 1, borderBottomColor: c.cizgi }}>
               <Arch w={34} h={42} shade={p.shade} initial={p.name[0]} />
               <View style={{ flex: 1, gap: 2 }}>
                 <T v="label">{p.name.split(' ')[0]}</T>
@@ -245,18 +254,21 @@ export function DayBook({ salonId, day, ctx, onDay }: { salonId: string; day: Da
 
   return (
     <View style={{ gap: 12 }}>
-      <View style={{ paddingHorizontal: 16, paddingTop: 14, flexDirection: 'row', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
-        <T v="label">{s.count(total)}</T>
-        {off.length ? (
-          <T v="small" color={c.metin2} style={{ flexShrink: 1 }}>
-            {`· ${s.notIn}: ${off
-              .map((p) => {
-                const l = leaveOn(p, day, ctx.today);
-                return l ? `${p.name.split(' ')[0]} (${l.reason[lang].toLocaleLowerCase(lang === 'tr' ? 'tr' : 'en')})` : p.name.split(' ')[0];
-              })
-              .join(', ')}`}
-          </T>
-        ) : null}
+      <View style={{ paddingHorizontal: 16, paddingTop: 14, flexDirection: 'row', gap: 12, alignItems: 'center' }}>
+        <View style={{ flex: 1, flexDirection: 'row', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
+          <T v="label">{s.count(total)}</T>
+          {off.length ? (
+            <T v="small" color={c.metin2} style={{ flexShrink: 1 }}>
+              {`· ${s.notIn}: ${off
+                .map((p) => {
+                  const l = leaveOn(p, day, ctx.today);
+                  return l ? `${p.name.split(' ')[0]} (${l.reason[lang].toLocaleLowerCase(lang === 'tr' ? 'tr' : 'en')})` : p.name.split(' ')[0];
+                })
+                .join(', ')}`}
+            </T>
+          ) : null}
+        </View>
+        <SideArrows s={side} step={COL} back={s.left} forward={s.right} />
       </View>
       {leaveNow.length ? (
         <View style={{ marginHorizontal: 16, flexDirection: 'row', gap: 10, padding: 12, borderRadius: radius.control, backgroundColor: c.yuzey2 }}>
@@ -264,9 +276,12 @@ export function DayBook({ salonId, day, ctx, onDay }: { salonId: string; day: Da
           <T v="ui" style={{ flex: 1 }}>{`${leaveNow.map((p) => p.name.split(' ')[0]).join(', ')} · ${bt.leave.note}`}</T>
         </View>
       ) : null}
-      <ScrollView horizontal {...(Platform.OS === 'web' ? ({ tabIndex: 0, role: 'region', 'aria-label': s.scroll } as object) : {})} contentContainerStyle={{ paddingRight: 16 }}>
-        {grid}
-      </ScrollView>
+      <View style={{ flexDirection: 'row' }}>
+        {gutter}
+        <ScrollView horizontal {...side.props} style={{ flex: 1 }} {...(Platform.OS === 'web' ? ({ tabIndex: 0, role: 'region', 'aria-label': s.scroll } as object) : {})} contentContainerStyle={{ paddingRight: 16 }}>
+          {grid}
+        </ScrollView>
+      </View>
       <DetailSheet open={sel} statusFor={statusFor} ctx={ctx} onClose={() => setSel(null)} />
       <FreedSheet open={freedSel} ctx={ctx} onClose={() => setFreedSel(null)} />
     </View>

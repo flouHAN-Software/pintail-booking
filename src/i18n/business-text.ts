@@ -26,6 +26,8 @@ export type BusinessText = {
     count: (n: number) => string;
     scroll: string;
     staffColumns: string;
+    left: string;
+    right: string;
   };
   waitlist: {
     lead: string;
@@ -92,6 +94,8 @@ export type BusinessText = {
     closedFor: (day: string) => string;
     prev: string;
     next: string;
+    earlier: string;
+    later: string;
     thisWeek: string;
     staff: string;
   };
@@ -121,6 +125,8 @@ export const businessText: Record<Lang, BusinessText> = {
       count: (n) => `${n} randevu`,
       scroll: 'Randevu defteri, yana kaydırılabilir',
       staffColumns: 'Uzmanlar',
+      left: 'Soldaki uzmanları göster',
+      right: 'Sağdaki uzmanları göster',
     },
     waitlist: {
       lead: 'Bir saat boşalınca sıradaki kişiye 15 dakikalığına teklif edilir; almazsa bir sonrakine geçer.',
@@ -187,6 +193,8 @@ export const businessText: Record<Lang, BusinessText> = {
       closedFor: (day) => `${day}: salon kapalı`,
       prev: 'Önceki hafta',
       next: 'Sonraki hafta',
+      earlier: 'Önceki günleri göster',
+      later: 'Sonraki günleri göster',
       thisWeek: 'Bu hafta',
       staff: 'Uzman',
     },
@@ -214,6 +222,8 @@ export const businessText: Record<Lang, BusinessText> = {
       count: (n) => `${n} appointments`,
       scroll: 'Appointment book, scrolls sideways',
       staffColumns: 'Stylists',
+      left: 'Show the stylists on the left',
+      right: 'Show the stylists on the right',
     },
     waitlist: {
       lead: 'When a slot frees up, the next person gets 15 minutes to take it. If they don’t, it moves down the list.',
@@ -280,6 +290,8 @@ export const businessText: Record<Lang, BusinessText> = {
       closedFor: (day) => `${day}: salon closed`,
       prev: 'Previous week',
       next: 'Next week',
+      earlier: 'Show earlier days',
+      later: 'Show later days',
       thisWeek: 'This week',
       staff: 'Stylist',
     },

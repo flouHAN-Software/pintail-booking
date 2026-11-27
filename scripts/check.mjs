@@ -444,8 +444,11 @@ if (run('flows')) {
 // waiting, the week at a glance, and time off.
 if (run('salon')) log('— 3. Salonun işlemleri');
 if (run('salon')) {
+  // The freed slot sits on a coming day: the guide's "Open the book" takes the visitor straight to it.
   const page = await newPage(375, 812);
-  await open(page, '/business', 'tr', 'light');
+  await open(page, '/guide', 'tr', 'light');
+  await page.getByRole('button', { name: 'Defteri aç' }).click();
+  await page.waitForURL('**/business');
   const book = page.getByRole('region', { name: 'Randevu defteri, yana kaydırılabilir' });
   const view = page.getByRole('radiogroup', { name: 'Defter görünümü' });
   expect((await view.getByRole('radio', { name: 'Gün' }).getAttribute('aria-checked')) === 'true', 'defter: Gün/Hafta seçici, Gün seçili');
@@ -548,7 +551,8 @@ if (run('salon')) {
 if (run('salon')) {
   // Desktop, side by side: the salon's sheets and the week view beside the client app.
   const page = await newPage(1440, 900);
-  await open(page, '/', 'en', 'dark');
+  await open(page, '/guide', 'en', 'dark');
+  await page.getByRole('button', { name: 'Open the book' }).click();
   const book = page.getByRole('region', { name: 'Appointment book, scrolls sideways' });
   await book.getByRole('button', { name: /^Freed up · / }).first().click();
   const fs = page.getByRole('dialog', { name: /^Freed slot · / });
@@ -572,6 +576,40 @@ if (run('salon')) {
   await page.waitForTimeout(600);
   await page.screenshot({ path: join(OUT, 'p5-1440-tr-light-ayrinti.png') });
   await page.context().close();
+}
+if (run('salon')) {
+  // A mouse wheel only goes up and down: when the stylists don't fit beside the client app, the
+  // arrows must reach the last column; on a wide screen every column fits and there are no arrows.
+  const page = await newPage(1280, 900);
+  await open(page, '/', 'tr', 'dark');
+  const book = page.getByRole('region', { name: 'Randevu defteri, yana kaydırılabilir' });
+  const right = page.getByRole('button', { name: 'Sağdaki uzmanları göster' });
+  const left = page.getByRole('button', { name: 'Soldaki uzmanları göster' });
+  expect(await visible(right), '1280 yan yana: defter sığmıyor, sağa kaydırma düğmesi görünüyor');
+  expect((await left.getAttribute('aria-disabled')) === 'true', '1280 yan yana: başta sol düğme kapalı');
+  for (let i = 0; i < 5 && (await right.getAttribute('aria-disabled')) !== 'true'; i++) {
+    await right.click();
+    await page.waitForTimeout(700);
+  }
+  const e = await book.evaluate((r) => ({ at: r.scrollLeft, max: r.scrollWidth - r.clientWidth }));
+  expect(e.max > 0 && e.at >= e.max - 1, `1280 yan yana: düğmeyle defterin son uzmanına gelindi (${Math.round(e.at)}/${e.max})`);
+  expect((await left.getAttribute('aria-disabled')) !== 'true', '1280 yan yana: sonda sol düğme açık');
+  const hour = await page.getByText('10.00', { exact: true }).first().boundingBox();
+  const area = await book.boundingBox();
+  expect(hour && area && hour.x + hour.width <= area.x + 1, '1280 yan yana: saatler kaydırırken solda sabit kalıyor');
+  await page.screenshot({ path: join(OUT, 'p5-1280-tr-dark-kaydirma.png') });
+  await page.getByRole('radiogroup', { name: 'Defter görünümü' }).getByRole('radio', { name: 'Hafta' }).click();
+  await page.getByRole('button', { name: /: %\d+ dolu, \d+ randevu$/ }).first().waitFor();
+  const w = await book.evaluate((r) => r.scrollWidth - r.clientWidth);
+  expect(w <= 1 && (await page.getByRole('button', { name: 'Sonraki günleri göster' }).count()) === 0, `1280 hafta: yedi gün sığıyor, kaydırma düğmesi yok (taşan ${w} px)`);
+  if (page.errors.length) fail('konsol: ' + page.errors.join(' | '));
+  await page.context().close();
+  const wide = await newPage(1920, 1000);
+  await open(wide, '/', 'tr', 'dark');
+  await wide.getByRole('region', { name: 'Randevu defteri, yana kaydırılabilir' }).waitFor();
+  await wide.waitForTimeout(300);
+  expect((await wide.getByRole('button', { name: 'Sağdaki uzmanları göster' }).count()) === 0, '1920 yan yana: bütün uzmanlar sığıyor, kaydırma düğmesi yok');
+  await wide.context().close();
 }
 
 if (run('salon')) {
@@ -660,6 +698,7 @@ if (run('intro')) {
   await page.getByRole('button', { name: 'Defteri aç' }).click();
   await page.waitForURL('**/business');
   expect(await waitH1(page, 'West Village'), 'rehber: "Defteri aç" salonun defterini açıyor');
+  expect(await visible(page.getByRole('button', { name: /^Boşaldı · / })), 'rehber: "Defteri aç" boşalan saatin olduğu günü açıyor');
   await page.getByRole('button', { name: 'Hesabım: Elif Demir' }).click();
   const acct = page.getByRole('dialog', { name: 'Hesabım' });
   expect(await visible(acct.getByRole('link', { name: 'Nasıl kullanılır' })) && (await visible(acct.getByRole('link', { name: 'Bu proje hakkında' }))), 'Hesabım: rehber ve "Bu proje hakkında" menüde');
